@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Abriendo Zaloo...</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #0A0E27 0%, #1a1f3a 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            padding: 20px;
+        }
+        .container {
+            text-align: center;
+            max-width: 400px;
+        }
+        .logo {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, #00D4FF 0%, #00FFD4 100%);
+            border-radius: 20px;
+            margin: 0 auto 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+        }
+        h1 {
+            font-size: 24px;
+            margin-bottom: 16px;
+            color: #00D4FF;
+        }
+        p {
+            color: #a0a0a0;
+            margin-bottom: 24px;
+            line-height: 1.5;
+        }
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(0, 212, 255, 0.2);
+            border-top-color: #00D4FF;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 24px;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .btn {
+            display: inline-block;
+            background: linear-gradient(135deg, #00D4FF 0%, #00FFD4 100%);
+            color: #0A0E27;
+            padding: 16px 32px;
+            border-radius: 12px;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 16px;
+            margin-top: 16px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(0, 212, 255, 0.3);
+        }
+        .help {
+            margin-top: 32px;
+            font-size: 14px;
+            color: #666;
+        }
+        .debug {
+            margin-top: 20px;
+            padding: 10px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 8px;
+            font-size: 10px;
+            word-break: break-all;
+            text-align: left;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="logo">🔐</div>
+        <h1>Iniciando sesión en Zaloo</h1>
+        <div class="spinner" id="spinner"></div>
+        <p id="status">Abriendo la aplicación...</p>
+        
+        <a href="#" id="openBtn" class="btn" style="display: none;">
+            Abrir Zaloo
+        </a>
+        
+        <p class="help" id="helpText" style="display: none;">
+            ¿No se abre automáticamente?<br>
+            Asegúrate de tener <strong>Zaloo</strong> instalada.
+        </p>
+        
+        <div class="debug" id="debug"></div>
+    </div>
+
+    <script>
+        // Get the full URL with all parameters
+        const fullUrl = window.location.href;
+        const urlParams = new URLSearchParams(window.location.search);
+        
+        // Firebase passes the original auth link in the 'link' parameter
+        // or it might be in the URL itself if we're coming from the email directly
+        let firebaseAuthLink = urlParams.get('link');
+        
+        // If no 'link' param, check if this URL itself contains the oobCode
+        // (means Firebase redirected here with the params)
+        const oobCode = urlParams.get('oobCode');
+        const apiKey = urlParams.get('apiKey');
+        const mode = urlParams.get('mode');
+        
+        // Debug info
+        const debugDiv = document.getElementById('debug');
+        debugDiv.innerHTML = 'Full URL: ' + fullUrl + '<br><br>' +
+                            'link param: ' + firebaseAuthLink + '<br><br>' +
+                            'oobCode: ' + oobCode + '<br>' +
+                            'apiKey: ' + apiKey + '<br>' +
+                            'mode: ' + mode;
+        
+        // If we have oobCode directly in URL, construct the Firebase auth link
+        if (!firebaseAuthLink && oobCode && apiKey) {
+            firebaseAuthLink = 'https://zalooapp-d06e2.firebaseapp.com/__/auth/action?' +
+                'apiKey=' + encodeURIComponent(apiKey) +
+                '&mode=' + encodeURIComponent(mode || 'signIn') +
+                '&oobCode=' + encodeURIComponent(oobCode);
+            debugDiv.innerHTML += '<br><br>Constructed link: ' + firebaseAuthLink;
+        }
+        
+        // If still no link, use the referrer (the page that redirected here)
+        if (!firebaseAuthLink) {
+            // Try to get from document.referrer
+            if (document.referrer && document.referrer.includes('/__/auth/action')) {
+                firebaseAuthLink = document.referrer;
+                debugDiv.innerHTML += '<br><br>Using referrer: ' + firebaseAuthLink;
+            }
+        }
+        
+        // Final fallback: use the full current URL
+        if (!firebaseAuthLink) {
+            firebaseAuthLink = fullUrl;
+            debugDiv.innerHTML += '<br><br>Using fullUrl as fallback';
+        }
+        
+        console.log('Firebase Auth Link:', firebaseAuthLink);
+        
+        // Construct the app deep link with the Firebase auth link
+        const appDeepLink = 'zaloo://auth?link=' + encodeURIComponent(firebaseAuthLink);
+        
+        debugDiv.innerHTML += '<br><br>App Deep Link: ' + appDeepLink;
+        
+        function tryOpenApp() {
+            // Try to open the app with custom scheme
+            window.location.href = appDeepLink;
+            
+            // If after 2.5 seconds the app didn't open, show manual button
+            setTimeout(function() {
+                document.getElementById('spinner').style.display = 'none';
+                document.getElementById('status').textContent = 'Si la app no se abrió automáticamente:';
+                document.getElementById('openBtn').style.display = 'inline-block';
+                document.getElementById('openBtn').href = appDeepLink;
+                document.getElementById('helpText').style.display = 'block';
+                // Show debug in case of issues
+                // debugDiv.style.display = 'block';
+            }, 2500);
+        }
+        
+        // Execute on load
+        tryOpenApp();
+    </script>
+</body>
+</html>
